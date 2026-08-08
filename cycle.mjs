@@ -102,10 +102,24 @@ function main() {
   }
 
   const { tree, next, template } = planCycle(layout, readStateRaw(file), dir);
+  const position = next + 1;
 
   applyTreeInPlace(tree);
   writeState(file, layout.tab_id, next);
-  console.log(`cycle: tab=${layout.tab_id} -> ${template.id} (${next + 1}/${TEMPLATES.length})`);
+  console.log(`cycle: tab=${layout.tab_id} -> ${template.id} (${position}/${TEMPLATES.length})`);
+
+  // Best-effort presentation, not correctness — the reflow and persisted index
+  // are already done by this point, so a failed toast must never turn a
+  // successful cycle into a non-zero exit. herdr itself already reports a
+  // suppressed/rate-limited/disabled toast as a normal `shown: false` result
+  // (exit 0, no throw) — what actually throws here is execFileSync failing
+  // outright: no herdr server reachable, or a client/server protocol
+  // mismatch. Both are real errors, so log them instead of swallowing silently.
+  try {
+    herdr('notification', 'show', template.title, '--body', `${position} of ${TEMPLATES.length}`);
+  } catch (err) {
+    console.error(`cycle: notification failed: ${err.message}`);
+  }
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) main();
