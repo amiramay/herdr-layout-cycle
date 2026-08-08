@@ -3,7 +3,7 @@ name = "Layout Cycle"
 version = "0.1.0"
 min_herdr_version = "0.7.5"
 description = "tmux prefix+space-style layout cycling for herdr tabs"
-platforms = ["linux", "macos", "windows"]
+platforms = ["linux", "macos"]
 
 [[actions]]
 id = "cycle-layout"
