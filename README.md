@@ -80,40 +80,63 @@ Built in response to [herdr discussion #1359](https://github.com/herdrdev/herdr/
 
 ## Architecture
 
-What happens on `prefix+space`, end to end:
+`cycle.mjs` is the only file this plugin owns. Everything else under
+`herdr.mjs`, `layouts.mjs`, and `reshape.mjs` is vendored byte-for-byte from
+`herdr-layout-tools` (see Credit) and must stay that way — a vendor-fidelity
+test in `test.mjs` checks it. Within `cycle.mjs`, the index/state logic is
+pure and unit-tested; only `main` and its helpers touch the filesystem or the
+herdr CLI.
 
 ```mermaid
-flowchart TD
-    key["prefix+space / prefix+shift+space"] --> server["herdr server\nresolves plugin_action, spawns\nnode cycle.mjs --dir 1|-1"]
-    server --> main["cycle.mjs main()"]
+flowchart LR
+    subgraph host["herdr host (this repo doesn't own this box)"]
+        keybind["config.toml keybind\nprefix+space / prefix+shift+space"]
+        cli["herdr CLI\n(HERDR_BIN_PATH)"]
+    end
 
-    main --> layout["herdr('pane','layout','--pane', HERDR_PANE_ID)\n-> tab_id, focused_pane_id, panes, zoomed"]
+    manifest["herdr-plugin.toml\ndeclares cycle-layout /\ncycle-layout-back"]
 
-    layout --> single{"panes.length <= 1?"}
-    single -- yes --> noop["no-op, exit 0\n(state untouched)"]
+    subgraph owned["cycle.mjs — owned by this plugin"]
+        pure["pure, unit-tested\nreadingOrder / nextIndex / parseCycleState"]
+        io["I/O boundary\nmain / statePath / readStateRaw / writeState"]
+    end
 
-    single -- no --> resolve["mainPane = layout.focused_pane_id\nothers = readingOrder(panes) minus mainPane"]
+    subgraph vendored["herdr.mjs, reshape.mjs, layouts.mjs — vendored, byte-identical, do not edit"]
+        base["herdr.mjs\nherdr() / socket()* / applyTreeInPlace() / planInPlace() / planMoves()"]
+        reshape["reshape.mjs\ncomb() / grid() / mainLeft()"]
+        layouts["layouts.mjs\nTEMPLATES / rects() / thumbnail()"]
+    end
 
-    resolve --> readState["readStateRaw(cycle-state.json)\n-> parseCycleState(raw, tab_id)\n-> index"]
-    readState --> next["nextIndex(index, dir)\n-> next preset index"]
+    state[("cycle-state.json\n{tab_id: index}\nno pane ids stored")]
+    tests["test.mjs"]
 
-    next --> build["TEMPLATES[next].build(mainPane, others)\n-> tree (layouts.mjs)"]
+    manifest -. "read at link/install time" .-> host
+    keybind -- "spawns: node cycle.mjs --dir 1|-1\nenv: HERDR_PANE_ID, HERDR_PLUGIN_STATE_DIR, HERDR_BIN_PATH" --> io
 
-    build --> apply["applyTreeInPlace(tree)  [herdr.mjs]"]
-    apply --> unzoom{"tab zoomed?"}
-    unzoom -- yes --> off["pane zoom --off"] --> plan
-    unzoom -- no --> plan["planInPlace(tree, tab)\npark others in scratch tab,\nreplay into original tab"]
-    plan --> moves["herdr pane move ... (one per pane)"]
-    moves --> focus["herdr tab focus <tab>"]
+    io --> pure
+    io -- "TEMPLATES[i].build(...)" --> layouts
+    io -- "applyTreeInPlace(), arg(), herdr()" --> base
+    layouts -- "comb(), grid(), mainLeft()" --> reshape
+    reshape -- "applyTreeInPlace(), arg(), herdr()" --> base
+    base -- "pane layout / pane move /\npane zoom / tab focus" --> cli
 
-    focus --> write["writeState(file, tab_id, next)\nmerge into cycle-state.json"]
-    write --> done["tab id, pane ids, processes\nall unchanged — only arrangement moved"]
+    io -- "reads + writes" --> state
+    tests -.-> pure
 ```
 
-`readingOrder`, `nextIndex`, and `parseCycleState` (`cycle.mjs`) are pure and
-unit tested. `applyTreeInPlace`, `planInPlace`, and the pane-move planning
-(`herdr.mjs`) are vendored from `herdr-layout-tools`, unchanged. `TEMPLATES`
-and the tree builders (`layouts.mjs`, `reshape.mjs`) are also vendored.
+\* `herdr.mjs` exports a raw `socket()` helper (used by upstream's
+`layout.export`) that this plugin never calls — everything here goes through
+the CLI (`herdr()`), not the socket.
+
+Note the dependency direction inside the vendored trio isn't a clean stack:
+`layouts.mjs` depends on `reshape.mjs`, and `reshape.mjs` depends on
+`herdr.mjs` — but `cycle.mjs` calls into both `layouts.mjs` and `herdr.mjs`
+directly, skipping `reshape.mjs` (it never uses `comb`/`grid`/`mainLeft`
+itself; `reshape.mjs`'s own CLI `main()` is dead weight in this repo, kept
+only for vendor fidelity).
+
+For a step-by-step trace of what a single invocation actually does at
+runtime, see [`RUNTIME.md`](./RUNTIME.md).
 
 ## Development
 
