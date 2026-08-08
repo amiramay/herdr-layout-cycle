@@ -36,6 +36,21 @@ export function parseCycleState(raw, tabId, count = TEMPLATES.length) {
   return Number.isInteger(v) && v >= 0 && v < count ? v : 0;
 }
 
+// Pure: the composition step main() used to do inline — turns a live `layout`
+// (from `pane.layout`) plus raw state-file content into the next arrangement.
+// Main pane is re-resolved to whichever pane is focused right now, not sticky.
+export function planCycle(layout, rawState, dir, { ratio = 0.6 } = {}) {
+  const mainPane = layout.focused_pane_id;
+  const others = readingOrder(layout.panes.map((p) => ({ pane_id: p.pane_id, x: p.rect.x, y: p.rect.y })))
+    .filter((p) => p.pane_id !== mainPane)
+    .map((p) => p.pane_id);
+
+  const index = parseCycleState(rawState, layout.tab_id);
+  const next = nextIndex(index, dir);
+
+  return { tree: TEMPLATES[next].build(mainPane, others, { ratio }), next };
+}
+
 function statePath() {
   const dir = process.env.HERDR_PLUGIN_STATE_DIR;
   return dir ? path.join(dir, 'cycle-state.json') : undefined;
@@ -85,18 +100,9 @@ function main() {
     return;
   }
 
-  // Re-resolved every invocation, not sticky — the pane focused *right now*
-  // becomes the main pane of the next preset, even if focus moved since the
-  // last cycle step.
-  const mainPane = layout.focused_pane_id;
-  const others = readingOrder(layout.panes.map((p) => ({ pane_id: p.pane_id, x: p.rect.x, y: p.rect.y })))
-    .filter((p) => p.pane_id !== mainPane)
-    .map((p) => p.pane_id);
+  const { tree, next } = planCycle(layout, readStateRaw(file), dir);
 
-  const index = parseCycleState(readStateRaw(file), layout.tab_id);
-  const next = nextIndex(index, dir, TEMPLATES.length);
-
-  applyTreeInPlace(TEMPLATES[next].build(mainPane, others, { ratio: 0.6 }));
+  applyTreeInPlace(tree);
   writeState(file, layout.tab_id, next);
   console.log(`cycle: tab=${layout.tab_id} -> ${TEMPLATES[next].id} (${next + 1}/${TEMPLATES.length})`);
 }

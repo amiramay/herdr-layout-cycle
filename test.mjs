@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { leaves, planInPlace, planMoves, SCRATCH, TAB } from './herdr.mjs';
 import { mainTop, rects, TEMPLATES, thumbnail } from './layouts.mjs';
 import { comb, grid, mainLeft } from './reshape.mjs';
-import { nextIndex, parseCycleState, readingOrder } from './cycle.mjs';
+import { nextIndex, parseCycleState, planCycle, readingOrder } from './cycle.mjs';
 
 const leaf = (id) => ({ type: 'pane', pane_id: id });
 const split = (direction, ratio, first, second) => ({ type: 'split', direction, ratio, first, second });
@@ -211,6 +211,53 @@ t('parseCycleState falls back to 0 when the parsed JSON is not an object', () =>
 
 t('parseCycleState reads the index for the given tab', () => {
   assert.equal(parseCycleState(JSON.stringify({ t1: 4, t2: 1 }), 't1'), 4);
+});
+
+// planCycle — the composition step that turns a live `layout` into {tree, next},
+// extracted from main() so the wiring itself is covered, not just its pieces.
+
+t('planCycle resolves main/others from the focused pane and reading order', () => {
+  const layout = {
+    tab_id: 't1',
+    focused_pane_id: 'M',
+    panes: [
+      { pane_id: 'B', rect: { x: 0, y: 5 } },
+      { pane_id: 'M', rect: { x: 0, y: 0 } },
+      { pane_id: 'A', rect: { x: 5, y: 0 } },
+    ],
+  };
+  const { tree, next } = planCycle(layout, undefined, 1);
+  assert.equal(next, 1); // no state -> index 0, +1 -> main-left-grid
+  assert.equal(TEMPLATES[next].id, 'main-left-grid');
+  assert.deepEqual(leaves(tree).sort(), ['A', 'B', 'M']);
+  assert.equal(tree.first.pane_id, 'M'); // main pane keeps the distinguished share
+  assert.equal(tree.ratio, 0.6); // default ratio
+});
+
+t('planCycle falls back to index 0 through parseCycleState when state is missing or corrupt', () => {
+  const layout = {
+    tab_id: 't1',
+    focused_pane_id: 'M',
+    panes: [
+      { pane_id: 'M', rect: { x: 0, y: 0 } },
+      { pane_id: 'A', rect: { x: 5, y: 0 } },
+    ],
+  };
+  assert.equal(planCycle(layout, undefined, -1).next, TEMPLATES.length - 1); // 0 - 1 wraps to last
+  assert.equal(planCycle(layout, '{not json', -1).next, TEMPLATES.length - 1);
+});
+
+t('planCycle honours a custom ratio', () => {
+  const layout = {
+    tab_id: 't1',
+    focused_pane_id: 'M',
+    panes: [
+      { pane_id: 'M', rect: { x: 0, y: 0 } },
+      { pane_id: 'A', rect: { x: 5, y: 0 } },
+    ],
+  };
+  const { tree } = planCycle(layout, undefined, 1, { ratio: 0.35 });
+  assert.equal(tree.ratio, 0.35);
 });
 
 // re-verify TEMPLATES against the vendor copy, so a bad copy from #2 fails here too
