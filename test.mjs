@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { leaves, planInPlace, planMoves, SCRATCH, TAB } from './herdr.mjs';
 import { mainTop, rects, TEMPLATES, thumbnail } from './layouts.mjs';
 import { comb, grid, mainLeft } from './reshape.mjs';
+import { nextIndex, parseCycleState, readingOrder } from './cycle.mjs';
 
 const leaf = (id) => ({ type: 'pane', pane_id: id });
 const split = (direction, ratio, first, second) => ({ type: 'split', direction, ratio, first, second });
@@ -149,6 +150,68 @@ t('mainTop puts workers in a row under main', () => {
   assert.equal(tree.direction, 'down');
   assert.deepEqual(tree.first, { type: 'pane', pane_id: 'M' });
   assert.equal(tree.second.direction, 'right');
+});
+
+// cycle.mjs — pure index/state logic the live action (#4) builds on.
+
+t('nextIndex wraps forward 5 -> 0 and backward 0 -> 5', () => {
+  assert.equal(nextIndex(5, 1, 6), 0);
+  assert.equal(nextIndex(0, -1, 6), 5);
+});
+
+t('nextIndex reaches all 6 indices without skipping, either direction', () => {
+  let i = 0;
+  const forward = [];
+  for (let n = 0; n < 6; n++) {
+    forward.push(i);
+    i = nextIndex(i, 1, 6);
+  }
+  assert.deepEqual(forward, [0, 1, 2, 3, 4, 5]);
+
+  i = 0;
+  const backward = [];
+  for (let n = 0; n < 6; n++) {
+    backward.push(i);
+    i = nextIndex(i, -1, 6);
+  }
+  assert.deepEqual(backward, [0, 5, 4, 3, 2, 1]);
+});
+
+t('nextIndex defaults its count to the number of templates', () => {
+  assert.equal(nextIndex(TEMPLATES.length - 1, 1), 0);
+});
+
+t('readingOrder sorts by y then x', () => {
+  const panes = [
+    { pane_id: 'C', x: 0, y: 5 },
+    { pane_id: 'A', x: 5, y: 0 },
+    { pane_id: 'B', x: 0, y: 0 },
+  ];
+  assert.deepEqual(readingOrder(panes).map((p) => p.pane_id), ['B', 'A', 'C']);
+});
+
+t('parseCycleState falls back to 0 on missing file, missing tab key, and corrupt JSON', () => {
+  assert.equal(parseCycleState(undefined, 't1'), 0);
+  assert.equal(parseCycleState('', 't1'), 0);
+  assert.equal(parseCycleState(JSON.stringify({ t2: 3 }), 't1'), 0);
+  assert.equal(parseCycleState('{not json', 't1'), 0);
+});
+
+t('parseCycleState falls back to 0 on an out-of-range index', () => {
+  assert.equal(parseCycleState(JSON.stringify({ t1: 99 }), 't1', 6), 0);
+  assert.equal(parseCycleState(JSON.stringify({ t1: -1 }), 't1', 6), 0);
+});
+
+t('parseCycleState reads the index for the given tab', () => {
+  assert.equal(parseCycleState(JSON.stringify({ t1: 4, t2: 1 }), 't1'), 4);
+});
+
+// re-verify TEMPLATES against the vendor copy, so a bad copy from #2 fails here too
+t('every TEMPLATES[i].build(main, others) contains every input pane exactly once', () => {
+  for (const tpl of TEMPLATES) {
+    const tree = tpl.build('M', ['A', 'B', 'C'], { ratio: 0.6 });
+    assert.deepEqual(leaves(tree).sort(), ['A', 'B', 'C', 'M'], tpl.id);
+  }
 });
 
 console.log(`\n${passed} passed`);
