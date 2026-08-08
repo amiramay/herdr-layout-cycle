@@ -78,6 +78,10 @@ unchanged from upstream.
 
 Built in response to [herdr discussion #1359](https://github.com/herdrdev/herdr/discussions/1359).
 
+This plugin's spec, tickets, TDD implementation, and architecture review were
+driven by [Matt Pocock's agent skills](https://github.com/mattpocock/skills)
+for Claude Code (MIT licensed).
+
 ## Architecture
 
 `cycle.mjs` is the only file this plugin owns. Everything else under
