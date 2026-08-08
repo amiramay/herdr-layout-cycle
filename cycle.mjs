@@ -47,8 +47,9 @@ export function planCycle(layout, rawState, dir, { ratio = 0.6 } = {}) {
 
   const index = parseCycleState(rawState, layout.tab_id);
   const next = nextIndex(index, dir);
+  const template = TEMPLATES[next];
 
-  return { tree: TEMPLATES[next].build(mainPane, others, { ratio }), next };
+  return { tree: template.build(mainPane, others, { ratio }), next, template };
 }
 
 function statePath() {
@@ -100,11 +101,11 @@ function main() {
     return;
   }
 
-  const { tree, next } = planCycle(layout, readStateRaw(file), dir);
+  const { tree, next, template } = planCycle(layout, readStateRaw(file), dir);
 
   applyTreeInPlace(tree);
   writeState(file, layout.tab_id, next);
-  console.log(`cycle: tab=${layout.tab_id} -> ${TEMPLATES[next].id} (${next + 1}/${TEMPLATES.length})`);
+  console.log(`cycle: tab=${layout.tab_id} -> ${template.id} (${next + 1}/${TEMPLATES.length})`);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) main();
