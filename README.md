@@ -81,11 +81,14 @@ Built in response to [herdr discussion #1359](https://github.com/herdrdev/herdr/
 ## Architecture
 
 `cycle.mjs` is the only file this plugin owns. Everything else under
-`herdr.mjs`, `layouts.mjs`, and `reshape.mjs` is vendored byte-for-byte from
-`herdr-layout-tools` (see Credit) and must stay that way — a vendor-fidelity
-test in `test.mjs` checks it. Within `cycle.mjs`, the index/state logic is
-pure and unit-tested; only `main` and its helpers touch the filesystem or the
-herdr CLI.
+`herdr.mjs`, `layouts.mjs`, and `reshape.mjs` is vendored from
+`herdr-layout-tools` (see Credit) and must stay that way — verified
+byte-identical against upstream at vendor time. `test.mjs` carries upstream's
+own behavioral assertions for these files, so a *broken* copy fails loudly;
+it does not check byte-identity, so a *drifted* copy (an edit that still
+passes the same assertions) would not be caught automatically. Within
+`cycle.mjs`, the index/state logic is pure and unit-tested; only `main` and
+its helpers touch the filesystem or the herdr CLI.
 
 ```mermaid
 flowchart LR
