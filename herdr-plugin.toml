@@ -1,0 +1,20 @@
+id = "herdr-layout-cycle"
+name = "Layout Cycle"
+version = "0.1.0"
+min_herdr_version = "0.7.5"
+description = "tmux prefix+space-style layout cycling for herdr tabs"
+platforms = ["linux", "macos", "windows"]
+
+[[actions]]
+id = "cycle-layout"
+title = "Cycle layout"
+description = "Rearrange the focused tab's panes into the next preset, in place"
+contexts = ["pane"]
+command = ["node", "cycle.mjs", "--dir", "1"]
+
+[[actions]]
+id = "cycle-layout-back"
+title = "Cycle layout (back)"
+description = "Rearrange the focused tab's panes into the previous preset, in place"
+contexts = ["pane"]
+command = ["node", "cycle.mjs", "--dir", "-1"]
