@@ -234,29 +234,22 @@ t('planCycle resolves main/others from the focused pane and reading order', () =
   assert.equal(tree.ratio, 0.6); // default ratio
 });
 
+const twoPaneLayout = {
+  tab_id: 't1',
+  focused_pane_id: 'M',
+  panes: [
+    { pane_id: 'M', rect: { x: 0, y: 0 } },
+    { pane_id: 'A', rect: { x: 5, y: 0 } },
+  ],
+};
+
 t('planCycle falls back to index 0 through parseCycleState when state is missing or corrupt', () => {
-  const layout = {
-    tab_id: 't1',
-    focused_pane_id: 'M',
-    panes: [
-      { pane_id: 'M', rect: { x: 0, y: 0 } },
-      { pane_id: 'A', rect: { x: 5, y: 0 } },
-    ],
-  };
-  assert.equal(planCycle(layout, undefined, -1).next, TEMPLATES.length - 1); // 0 - 1 wraps to last
-  assert.equal(planCycle(layout, '{not json', -1).next, TEMPLATES.length - 1);
+  assert.equal(planCycle(twoPaneLayout, undefined, -1).next, TEMPLATES.length - 1); // 0 - 1 wraps to last
+  assert.equal(planCycle(twoPaneLayout, '{not json', -1).next, TEMPLATES.length - 1);
 });
 
 t('planCycle honours a custom ratio', () => {
-  const layout = {
-    tab_id: 't1',
-    focused_pane_id: 'M',
-    panes: [
-      { pane_id: 'M', rect: { x: 0, y: 0 } },
-      { pane_id: 'A', rect: { x: 5, y: 0 } },
-    ],
-  };
-  const { tree } = planCycle(layout, undefined, 1, { ratio: 0.35 });
+  const { tree } = planCycle(twoPaneLayout, undefined, 1, { ratio: 0.35 });
   assert.equal(tree.ratio, 0.35);
 });
 
