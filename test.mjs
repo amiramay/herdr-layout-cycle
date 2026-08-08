@@ -202,6 +202,13 @@ t('parseCycleState falls back to 0 on an out-of-range index', () => {
   assert.equal(parseCycleState(JSON.stringify({ t1: -1 }), 't1', 6), 0);
 });
 
+t('parseCycleState falls back to 0 when the parsed JSON is not an object', () => {
+  assert.equal(parseCycleState('5', 't1'), 0);
+  assert.equal(parseCycleState('true', 't1'), 0);
+  assert.equal(parseCycleState('null', 't1'), 0);
+  assert.equal(parseCycleState('"t1"', 't1'), 0);
+});
+
 t('parseCycleState reads the index for the given tab', () => {
   assert.equal(parseCycleState(JSON.stringify({ t1: 4, t2: 1 }), 't1'), 4);
 });
