@@ -229,7 +229,7 @@ t('planCycle resolves main/others from the focused pane and reading order', () =
   const { tree, next } = planCycle(layout, undefined, 1);
   assert.equal(next, 1); // no state -> index 0, +1 -> main-left-grid
   assert.equal(TEMPLATES[next].id, 'main-left-grid');
-  assert.deepEqual(leaves(tree).sort(), ['A', 'B', 'M']);
+  assert.deepEqual(leaves(tree), ['M', 'A', 'B']); // main first, others in reading order
   assert.equal(tree.first.pane_id, 'M'); // main pane keeps the distinguished share
   assert.equal(tree.ratio, 0.6); // default ratio
 });
