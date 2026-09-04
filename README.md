@@ -37,8 +37,14 @@ If invoking an action fails with `No such file or directory (os error 2)`,
 that's this. Fix it with either:
 
 ```bash
-sudo ln -s "$(which node)" /usr/local/bin/node
+sudo ln -sf "$(which node)" /usr/local/bin/node
 ```
+
+If you use a version manager (nvm, asdf, volta), this symlink points at one
+specific `node` binary — switching or removing that version later (e.g. an
+nvm upgrade) breaks the symlink and cycling silently stops working again,
+still with the same `os error 2`. Re-run the command above to repoint it at
+whatever `which node` resolves to now.
 
 or quit and relaunch herdr from a shell that already has `node` on `PATH`.
 
